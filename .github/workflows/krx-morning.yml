@@ -8,6 +8,8 @@ on:
 jobs:
   collect-and-upload:
     runs-on: ubuntu-latest
+    env:
+      TZ: Asia/Seoul
     steps:
       - uses: actions/checkout@v4
 
@@ -39,9 +41,17 @@ jobs:
           DART_API: ${{ secrets.DART_API }}
         run: python -m krxfree.screener
 
+      - name: run portfolio engine
+        env:
+          KRX_ID: ${{ secrets.KRX_ID }}
+          KRX_PW: ${{ secrets.KRX_PW }}
+          KRX_API: ${{ secrets.KRX_API }}
+          DART_API: ${{ secrets.DART_API }}
+        run: python -m krxfree.portfolio_engine
+
       - name: push to worker
         run: |
           curl -sf -X POST "https://krx-proxy.iamginaseo.workers.dev/upload" \
             -H "Authorization: Bearer ${{ secrets.WRITE_TOKEN }}" \
             -H "Content-Type: application/json" \
-            -d "{\"briefing\": $(cat results/briefing_data.json), \"screen\": $(cat results/kospi200_screen.json)}"
+            -d "{\"briefing\": $(cat results/briefing_data.json), \"screen\": $(cat results/kospi200_screen.json), \"portfolio\": $(cat results/portfolio_snapshot/$(date +%F).json)}"
