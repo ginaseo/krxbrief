@@ -18,7 +18,7 @@
 2. **코스피200 스크리너** — `python -m krxfree.screener` → `results/kospi200_screen.json`
    - 다중 팩터(모멘텀·가치·유동성·사이즈) 점수화 + 기술적·재무 가점으로 추천
    - 유니버스: KRX 로그인 시 코스피200 구성종목 **자동 조회**, 아니면 시총 상위 200 근사
-3. **무인 자동화** — `automation/` (Windows 작업 스케줄러, 매 영업일 08:05)
+3. **무인 자동화** — GitHub Actions(`.github/workflows/krx-morning.yml`, 매 영업일 08:05 KST)가 브리핑·스크리너·포트폴리오 엔진을 실행해 Cloudflare Worker(KV)에 업로드, Claude 예약이 WebFetch로 읽음. 로컬 PC 상태와 무관하게 동작. 기존 Windows 작업 스케줄러(`automation/`)는 백업용으로 비활성화 상태로 남겨둠(§자동화 참조).
 4. **Knowledge Engine** — `knowledge/company/{종목코드}/` 에 기업별 공시 이력·투자 Investment Case 를
    장기 누적(스크리너 실행마다 자동 증분 업데이트). 아래 [Knowledge Engine](#knowledge-engine) 참조.
 
@@ -129,16 +129,29 @@ python -m krxfree.screener     # -> results/kospi200_screen.json (KRX 로그인 
 - `shares`+`avg`(평단) 있으면 평가손익 계산(KR `pnl_krw` / US `pnl`), 없으면 시세·지표만 표기.
 - `name` 생략 시 코드/티커로 대체. `market` 생략 시 `ticker` 있으면 US, 없으면 KR 자동 판정.
 
-### 자동화 (Windows 작업 스케줄러)
+### 자동화 (GitHub Actions + Cloudflare Worker — 현재 운영 방식)
+
+`.github/workflows/krx-morning.yml` 이 매 영업일 08:05 KST(cron `5 23 * * 0-4`, `TZ=Asia/Seoul` 고정)에
+`briefing` → `screener` → `portfolio_engine` 순서로 실행하고, 산출 JSON 3종(`briefing`/`screen`/`portfolio`)을
+Cloudflare Worker(`cloudflare-worker/worker.js`, KV: `KRX_DATA`)에 POST 업로드한다. Claude 예약은
+로컬 파일이 아니라 이 Worker를 WebFetch로 읽는다(`results/SKILL.md`/`SKILL_V2.md` 참조).
+
+- 필요 GH repo secrets: `KRX_ID`/`KRX_PW`/`KRX_API`/`DART_API`/`PORTFOLIO_JSON`/`WRITE_TOKEN`.
+- Worker 읽기는 `READ_TOKEN`(쿼리파라미터)으로 인증 — WebFetch가 커스텀 헤더를 지원하지 않아 불가피한
+  구조. 유출 우려 시 로테이션(`wrangler secret put READ_TOKEN` + `results/SKILL*.md` 값 갱신).
+- 수동 실행: `gh workflow run "KRX Morning Data" --repo <owner>/krxbrief`
+
+### 로컬 백업 (Windows 작업 스케줄러, 현재 비활성화)
+
+로컬 PC 의존 없이 위 GH Actions로 전환하면서 기존 로컬 자동화는 **비활성화만** 해두고 삭제하지 않음(언제든 복원 가능).
 
 ```bat
-:: automation\register_krx_task.bat 더블클릭 → UAC 승인 (월~금 08:05 등록)
-schtasks /query /tn KRX_Morning_Data /v /fo LIST  :: 확인
-schtasks /delete /tn KRX_Morning_Data /f          :: 삭제
+schtasks /query /tn KRX_Morning_Data /v /fo LIST     :: 상태 확인
+schtasks /change /tn KRX_Morning_Data /enable        :: 복원(재활성화)
+schtasks /change /tn KRX_Morning_Data /disable       :: 다시 비활성화
 ```
-- `automation/register_krx_task.ps1` 이 배터리 무관 시작·절전 깨우기(`WakeToRun`)·놓친 실행 따라잡기(`StartWhenAvailable`)까지 설정해 등록(`.bat` 은 관리자 권한 자가승격 런처).
-- `automation/run_morning.ps1` 이 루트의 venv 로 `python -m krxfree.briefing` → `krxfree.screener` 를 일괄 실행.
-- 08:05 = KRX 가 당일 데이터를 오전 8시부터 제공 → 5분 여유. 절전이면 깨워 실행, 꺼져 있었으면 켜고 로그인 시 따라잡기(로그인 상태 필요). 노트북은 전원옵션의 *절전 해제 타이머 허용* 이 꺼져 있으면 등록 스크립트가 동의받아 켠다.
+- `automation/register_krx_task.ps1` 이 배터리 무관 시작·절전 깨우기(`WakeToRun`)·놓친 실행 따라잡기(`StartWhenAvailable`)까지 설정해 등록(`.bat` 은 관리자 권한 자가승격 런처). 처음부터 다시 등록하려면 `automation\register_krx_task.bat` 더블클릭.
+- `automation/run_morning.ps1` 이 루트의 venv 로 `python -m krxfree.briefing` → `krxfree.screener` 를 일괄 실행(로컬 `results/`에만 저장, Worker 업로드 없음).
 
 ---
 
@@ -157,9 +170,11 @@ krxfree/                     패키지
    ├─ dart.py                OpenDART — 성장률/ROE/부채/업종/공시/유증·CB 상세 (인증키)
    ├─ news.py                Google News RSS — 종목명 최근 기사 수 (무인증)
    └─ macro.py               미국10년물·달러원(FRED)·코스피추세·외국인수급 — ETF 보유 판단용
-automation/                  run_morning.ps1 · register_krx_task.ps1 / .bat
+.github/workflows/krx-morning.yml   GH Actions — 매 영업일 08:05 KST 무인 실행 + Worker 업로드
+cloudflare-worker/            worker.js · wrangler.toml (krx-proxy, KV: KRX_DATA)
+automation/                  run_morning.ps1 · register_krx_task.ps1 / .bat (로컬 백업, 현재 비활성화)
 docs/DESIGN.md               설계 원칙·판단요소·의사결정 기록
-results/                     산출 JSON (자동 생성, 내용물 gitignore)
+results/                     산출 JSON (자동 생성, 내용물 gitignore) + SKILL.md/SKILL_V2.md(로컬 전용, gitignore)
 portfolio.json[.example]     보유종목 입력(.example=양식). 입력은 gitignore
 .env[.example]               자격증명·인증키(.example=양식). .env 커밋 금지
 pyproject.toml               의존 패키지(dependencies) + 빌드 설정
@@ -174,7 +189,7 @@ corp_map.json / sector_map.json   DART 캐시 (자동 생성, gitignore)
 
 ## AI 브리핑 활용법
 
-`results/` 의 JSON 파일을 Claude(또는 다른 AI)에 첨부해 아침 브리핑을 받는 것이 주 사용 방식이다.
+`results/` 의 JSON 파일을 Claude(또는 다른 AI)에 첨부해 아침 브리핑을 받는 데 주로 쓴다.
 
 ### 파일별 용도
 
