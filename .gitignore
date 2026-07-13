@@ -30,3 +30,6 @@ krxbrief.egg-info/
 knowledge/company/*/dart.json
 knowledge/company/*/generated.json
 knowledge/company/*/merged.json
+
+# cloudflare wrangler local cache
+cloudflare-worker/.wrangler/
