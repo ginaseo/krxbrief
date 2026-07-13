@@ -1,0 +1,7 @@
+name = "krx-proxy"
+main = "worker.js"
+compatibility_date = "2024-01-01"
+
+[[kv_namespaces]]
+binding = "KRX_DATA"
+id = "8fbd11b10b544fed85703c909fd6a008"
