@@ -33,3 +33,7 @@ knowledge/company/*/merged.json
 
 # cloudflare wrangler local cache
 cloudflare-worker/.wrangler/
+
+# Claude 예약(로컬 전용 스킬 파일) — READ_TOKEN 평문 포함, 절대 커밋 금지
+results/SKILL.md
+results/SKILL_V2.md
