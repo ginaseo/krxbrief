@@ -18,6 +18,11 @@ jobs:
       - name: install deps
         run: pip install -e .
 
+      - name: write portfolio.json
+        env:
+          PORTFOLIO_JSON: ${{ secrets.PORTFOLIO_JSON }}
+        run: echo "$PORTFOLIO_JSON" > portfolio.json
+
       - name: run briefing
         env:
           KRX_ID: ${{ secrets.KRX_ID }}
@@ -36,7 +41,7 @@ jobs:
 
       - name: push to worker
         run: |
-          curl -v -X POST "https://krx-proxy.iamginaseo.workers.dev/upload" \
+          curl -sf -X POST "https://krx-proxy.iamginaseo.workers.dev/upload" \
             -H "Authorization: Bearer ${{ secrets.WRITE_TOKEN }}" \
             -H "Content-Type: application/json" \
             -d "{\"briefing\": $(cat results/briefing_data.json), \"screen\": $(cat results/kospi200_screen.json)}"
