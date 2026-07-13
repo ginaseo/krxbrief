@@ -10,7 +10,7 @@ GitHub Actions가 매 영업일 08:05(KST)에 krxbrief 레포에서 데이터를
 1) `https://krx-proxy.iamginaseo.workers.dev/data?file=briefing&key=c13e22ddab662260eaf76f9520db0fa2559a899f23fe34d04bd862dc84ab9608` — 보유종목 + 지수 + NVDA
 2) `https://krx-proxy.iamginaseo.workers.dev/data?file=screen&key=c13e22ddab662260eaf76f9520db0fa2559a899f23fe34d04bd862dc84ab9608` — 코스피200 추천 스크리너 결과
 
-응답이 404거나 읽히지 않으면, 그 사실을 알리고 "GitHub Actions(krxbrief 레포, KRX Morning Data workflow)가 07:55에 정상 실행됐는지 Actions 탭에서 확인"하라고 안내한 뒤 중단한다.
+응답이 404거나 읽히지 않으면, 그 사실을 알리고 "GitHub Actions(krxbrief 레포, KRX Morning Data workflow)가 08:05에 정상 실행됐는지 Actions 탭에서 확인"하라고 안내한 뒤 중단한다.
 
 ## 신선도 체크 (먼저 수행, 실패 시 즉시 중단)
 - 각 파일의 `generated` 시각을 확인한다.
@@ -22,7 +22,7 @@ GitHub Actions가 매 영업일 08:05(KST)에 krxbrief 레포에서 데이터를
 > 오늘 날짜: [오늘 날짜]
 >
 > **GitHub Actions(krxbrief 레포, KRX Morning Data workflow)가 오늘 정상 실행되지 않은 것 같아요.** 아래를 확인해 주세요:
-> 1. https://github.com/ginaseo/krxbrief/actions 에서 오늘 07:55 실행 여부·성공 여부 확인
+> 1. https://github.com/ginaseo/krxbrief/actions 에서 오늘 08:05 실행 여부·성공 여부 확인
 > 2. 실패했다면 로그 확인 후 "Run workflow"로 수동 재실행.
 
 ## 파일 구조 참고
