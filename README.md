@@ -140,6 +140,9 @@ Cloudflare Worker(`cloudflare-worker/worker.js`, KV: `KRX_DATA`)에 POST 업로�
 - Worker 읽기는 `READ_TOKEN`(쿼리파라미터)으로 인증 — WebFetch가 커스텀 헤더를 지원하지 않아 불가피한
   구조. 유출 우려 시 로테이션(`wrangler secret put READ_TOKEN` + `results/SKILL*.md` 값 갱신).
 - 수동 실행: `gh workflow run "KRX Morning Data" --repo <owner>/krxbrief`
+- Claude 예약 세팅: `results/SKILL_example.md`(또는 `SKILL_V2_example.md`)을 `results/SKILL.md`로 복사한 뒤
+  `YOUR-WORKER-SUBDOMAIN`·`YOUR_READ_TOKEN`·`YOUR_SLACK_CHANNEL_ID`를 실제 값으로 채운다.
+  실 파일은 토큰이 들어가므로 커밋하지 않는다(gitignore 처리됨).
 
 ### 로컬 백업 (Windows 작업 스케줄러, 현재 비활성화)
 
@@ -174,7 +177,9 @@ krxfree/                     패키지
 cloudflare-worker/            worker.js · wrangler.toml (krx-proxy, KV: KRX_DATA)
 automation/                  run_morning.ps1 · register_krx_task.ps1 / .bat (로컬 백업, 현재 비활성화)
 docs/DESIGN.md               설계 원칙·판단요소·의사결정 기록
-results/                     산출 JSON (자동 생성, 내용물 gitignore) + SKILL.md/SKILL_V2.md(로컬 전용, gitignore)
+results/                     산출 JSON (자동 생성, 내용물 gitignore)
+results/SKILL.md · SKILL_example.md       Claude 예약이 읽는 브리핑 스킬 지시서(_example=양식, 실 파일은 READ_TOKEN 포함이라 gitignore)
+results/SKILL_V2.md · SKILL_V2_example.md 위와 동일(버핏 스타일 버전)
 portfolio.json[.example]     보유종목 입력(.example=양식). 입력은 gitignore
 .env[.example]               자격증명·인증키(.example=양식). .env 커밋 금지
 pyproject.toml               의존 패키지(dependencies) + 빌드 설정
@@ -233,7 +238,7 @@ kospi200_screen.json = 오늘 코스피200 스크리닝 결과(팩터/공시/뉴
 `briefing_data.json` + `kospi200_screen.json` 을 자동 분석하도록 설정 가능.
 
 - 08:05 스케줄러가 JSON 생성 완료
-- 08:15 Claude Cowork 예약 브리핑 실행
+- 08:25 Claude Cowork 예약 브리핑 실행
 
 > ⚠️ AI 분석은 참고용이며 매수·매도 지시가 아니다. 투자 판단·손익 책임은 사용자에게 있다.
 
