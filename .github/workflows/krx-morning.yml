@@ -18,6 +18,11 @@ jobs:
       - name: install deps
         run: pip install -e .
 
+      - name: write portfolio.json
+        env:
+          PORTFOLIO_JSON: ${{ secrets.PORTFOLIO_JSON }}
+        run: echo "$PORTFOLIO_JSON" > portfolio.json
+
       - name: run briefing
         env:
           KRX_ID: ${{ secrets.KRX_ID }}
