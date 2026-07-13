@@ -7,9 +7,14 @@ export default {
       if (auth !== `Bearer ${env.WRITE_TOKEN}`) {
         return new Response("forbidden", { status: 403 });
       }
-      const body = await req.json(); // { briefing: {...}, screen: {...} }
-      await env.KRX_DATA.put("briefing", JSON.stringify(body.briefing));
-      await env.KRX_DATA.put("screen", JSON.stringify(body.screen));
+      const body = await req.json(); // { briefing: {...}, screen: {...}, portfolio: {...} }
+      const kstDate = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+      for (const [key, val] of Object.entries(body)) {
+        if (val === undefined) continue;
+        const json = JSON.stringify(val);
+        await env.KRX_DATA.put(key, json);           // 최신값(덮어쓰기)
+        await env.KRX_DATA.put(`${key}:${kstDate}`, json); // 날짜별 누적
+      }
       return new Response("ok");
     }
 
