@@ -18,24 +18,6 @@ jobs:
       - name: install deps
         run: pip install -e .
 
-      - name: debug krx api
-        env:
-          KRX_API: ${{ secrets.KRX_API }}
-        run: |
-          python -c "
-          import datetime, requests, os
-          d = datetime.date.today()
-          for i in range(10):
-              day = d - datetime.timedelta(days=i)
-              if day.weekday() >= 5:
-                  continue
-              bas = day.strftime('%Y%m%d')
-              r = requests.get('https://data-dbg.krx.co.kr/svc/apis/sto/stk_bydd_trd',
-                                headers={'AUTH_KEY': os.environ['KRX_API']},
-                                params={'basDd': bas}, timeout=30)
-              print(bas, r.status_code, r.text[:300])
-          "
-
       - name: run briefing
         env:
           KRX_ID: ${{ secrets.KRX_ID }}
@@ -54,7 +36,7 @@ jobs:
 
       - name: push to worker
         run: |
-          curl -sf -X POST "https://krx-proxy.iamginaseo.workers.dev/upload" \
+          curl -v -X POST "https://krx-proxy.iamginaseo.workers.dev/upload" \
             -H "Authorization: Bearer ${{ secrets.WRITE_TOKEN }}" \
             -H "Content-Type: application/json" \
             -d "{\"briefing\": $(cat results/briefing_data.json), \"screen\": $(cat results/kospi200_screen.json)}"
