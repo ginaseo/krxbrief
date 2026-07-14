@@ -443,6 +443,26 @@ portfolio_snapshot) 대신 **단일 Briefing Schema** 로 통합한 것.
 
 ---
 
+## 자동화 스케줄링 의사결정 기록 (2026-07-14)
+
+브리핑 실행 시점에 데이터가 전날 것 그대로인 문제 발생. 원인 실측: GitHub Actions `schedule:` 트리거가 예정 시각(08:05 KST = 23:05 UTC)보다 최대 ~1시간 지연됨(실제 관측: 23:56 UTC 시작 — 51분 지연). GitHub Actions 의 `schedule:` 은 정시 실행을 보장하지 않는다는 공식 문서상 한계다.
+
+### 검토한 선택지
+| 안 | 장점 | 단점 |
+|----|------|------|
+| A. GitHub `schedule:` 유지 | 가장 단순, 관리 포인트 적음 | 실행 시각이 불안정(최대 ~1시간 지연 실측) |
+| **B. Cloudflare Cron Trigger → `workflow_dispatch`** | 실행 시각 정확, 기존 Python 파이프라인 그대로 재사용 | Worker(`krx-proxy`) 하나에 Cron·PAT 관리 포인트 추가 |
+| C. Cloudflare Worker에서 Python 파이프라인까지 직접 실행 | GitHub Actions 의존성 자체 제거 | `krxfree`(KRX 로그인 스크래핑·DART 클라이언트 등) 전체를 JS/Workers Python(베타)으로 이식해야 해 비용 과대 |
+
+**엄밀히는 "지금 상황"(A의 지연 문제) 자체가 트레이드오프는 아니고 설계 선택이 필요한 상황이었다. A/B/C 중 무엇을 고를지가 트레이드오프다**: 단순함(A)을 취하면 스케줄 정확도를 포기하고, 정확한 실행(B)을 취하면 구성요소(Worker+PAT)가 하나 늘고, GitHub 의존성 자체를 없애면(C) 이식 비용이 크게 늘어난다.
+
+### 결정: B
+운영 단순성(A) ↔ 스케줄 신뢰성(B) 사이에서 후자를 택함. `krx-proxy` worker 에 `scheduled` 핸들러를 추가해 08:05 KST 정시에 GitHub `workflow_dispatch` API 를 호출, 기존 `krx-morning.yml` 파이프라인은 그대로 재사용(코드 이식 없음). 대신 Worker 시크릿(`GH_TOKEN`, krxbrief 저장소 전용 fine-grained PAT, Actions:write 권한만)과 cron 설정이라는 관리 포인트가 하나 늘었다. C는 파이썬 스크래핑 로직 이식 비용이 압도적으로 커 기각. 기존 `schedule:` 트리거는 신뢰 불가가 실측 확인됐으므로 제거.
+
+**구현 시 겪은 이슈**: Cloudflare Cron Trigger 문법은 요일 `0`(Sunday) 을 지원하지 않는다(`invalid cron string`). 기존 GitHub cron 표기 `0-4`(Sun~Thu) 를 그대로 못 쓰고 `SUN,MON,TUE,WED,THU` 이름 표기로 바꿔야 통과했다(실측 확인, 2026-07-14).
+
+---
+
 ## 한계 / 확장 여지
 
 - **코스피200 정확 명단**: KRX OpenAPI 엔 없음 → 로그인 세션 MDCSTAT00601(자동) 우선, 무로그인이면 수동 `kospi200_members.json`(폴백), 둘 다 없으면 시총 상위 200 근사. 구성종목은 연 2회(6·12월) 정기변경 시에만 갱신하면 됨.
