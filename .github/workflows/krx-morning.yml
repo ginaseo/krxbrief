@@ -1,8 +1,8 @@
 name: KRX Morning Data
 
 on:
-  schedule:
-    - cron: "5 23 * * 0-4"  # 08:05 KST (전날 23:05 UTC), 월~금
+  # 기존 schedule: 트리거는 GitHub Actions 큐잉 지연(최대 ~1시간)으로 신뢰 불가라 제거.
+  # 대신 krx-proxy Cloudflare Worker의 Cron Trigger가 정시에 workflow_dispatch를 호출한다.
   workflow_dispatch: {}
 
 jobs:

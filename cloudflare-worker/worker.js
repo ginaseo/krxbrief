@@ -1,4 +1,25 @@
 export default {
+  async scheduled(event, env, ctx) {
+    // GitHub Actions `schedule:` 트리거는 지연(최대 ~1시간)이 있어 신뢰 불가.
+    // Cloudflare Cron Trigger가 정시에 workflow_dispatch를 호출해 지연 없이 깨운다.
+    const res = await fetch(
+      "https://api.github.com/repos/ginaseo/krxbrief/actions/workflows/krx-morning.yml/dispatches",
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${env.GH_TOKEN}`,
+          Accept: "application/vnd.github+json",
+          "User-Agent": "krx-proxy-worker",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ ref: "main" }),
+      }
+    );
+    if (!res.ok) {
+      console.error("workflow_dispatch failed", res.status, await res.text());
+    }
+  },
+
   async fetch(req, env) {
     const url = new URL(req.url);
 

@@ -5,3 +5,6 @@ compatibility_date = "2024-01-01"
 [[kv_namespaces]]
 binding = "KRX_DATA"
 id = "8fbd11b10b544fed85703c909fd6a008"
+
+[triggers]
+crons = ["5 23 * * SUN,MON,TUE,WED,THU"]  # 08:05 KST, 월~금 — GitHub workflow_dispatch 정시 호출용 (Cloudflare cron은 0=Sunday 미지원, 이름 표기 사용)
