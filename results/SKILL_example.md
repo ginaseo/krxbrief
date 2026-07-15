@@ -6,7 +6,7 @@ description: 월~금, briefing/screen/portfolio 3개 API(krx-proxy, WebFetch)를
 한국 주식 모닝 브리핑을 작성한다. 결과는 **별도 파일 없이 채팅에 한국어로 직접 출력**한다. 톤은 따뜻하고 쉽게, 주식 초보(주린이) 눈높이로. 전문 용어는 반드시 괄호로 짧게 풀어 설명한다.
 
 ## 읽을 데이터 (원격 API, 읽기 전용 토큰)
-아래 세 URL을 web_fetch로 직접 호출해 JSON을 읽는다. 로컬 파일 Read나 폴더 연결은 더 이상 사용하지 않는다. 쿼리스트링의 `key`는 읽기 전용 토큰이므로 그대로 사용하면 된다. 샌드박스에서 KRX·네이버 등에 직접 접속하는 시도는 하지 말고, **오직 이 세 API 응답만** 근거로 쓴다.
+아래 세 URL을 web_fetch로 직접 호출해 JSON을 읽는다. 로컬 파일 Read나 폴더 연결은 더 이상 사용하지 않는다. 쿼리스트링의 `key`는 읽기 전용 토큰이므로 그대로 사용하면 된다. 샌드박스에서 KRX·네이버 등에 직접 접속하는 시도는 하지 말고, **핵심 데이터는 오직 이 세 API 응답만** 근거로 쓴다(단, nvda처럼 응답이 비어있을 때의 보완용 외부 API 호출은 아래 파일 구조 참고의 예외 규칙을 따른다).
 1) `https://YOUR-WORKER-SUBDOMAIN` — 보유종목 + 지수(KOSPI/KOSDAQ) + NVDA
 2) `https://YOUR-WORKER-SUBDOMAIN` — macro, kodex200_holding, recommendations[] (공시·펀더멘털·thesis 포함)
 3) `https://YOUR-WORKER-SUBDOMAIN` — 포트폴리오 리스크 요약(top_risks, action_items 등). **이 파일은 "오늘 가장 위험한 것" 판정을 보강하는 용도로만 쓴다.**
@@ -33,7 +33,7 @@ sector_allocation·theme_exposure·diversification_score·risk_score 등 나머�
 ### briefing (file=briefing)
 - holdings[]: name, code, current(현재가), pct(전일대비%), return_pct(내 수익률%), pnl_krw(원화 평가손익), avg(평단), shares(수량), rsi14, ma5/ma20/ma50/ma200, pivot_s1/p/r1
 - indices: KOSPI/KOSDAQ {current, pct}
-- nvda: {current, pct, return_pct, pnl_usd}  (비어있거나 note만 있으면 FMP로 최신 종가 보완; 보유 수량·평단은 사용자 실제 값으로 채운다)
+- nvda: {current, pct, return_pct, pnl_usd}  (비어있거나 note만 있으면 **예외적으로** 외부 시세 API로 최신 종가만 보완 가능; 보유 수량·평단은 사용자 실제 값으로 채운다. 보완 API를 안 쓴다면 이 항목은 "데이터 없음"으로 표기)
 
 ### screen (file=screen)
 - portfolio_health: {score, holdings_checked, strengthened_count, weakened_count, broken_count, top_sector_concentration_pct}
@@ -65,7 +65,7 @@ sector_allocation·theme_exposure·diversification_score·risk_score 등 나머�
     - 매도 수수료: 예) 0.015%
     - 매도세(증권거래세+농특세): 예) 0.20%
     - 이 값들이 바뀌면(증권사 변경, 이벤트 종료/재개, 세율 재개정 등) 사용자에게 확인 후 갱신한다.
-  - 손익분기 마진선 산식: `판매가 = 평단 × (1 + 목표순이익률) / (1 - 매도수수료율 - 세율)`, 목표순이익률은 사용자와 합의한 기본값(예: 5%) 사용. 손익분기 자체는 훨씬 낮지만, 그 값을 그대로 쓰면 사실상 본전이라 "차익실현"이라 부르기엔 부적절하다.
+  - 손익분기 마진선 산식: `판매가 = 평단 × (1 + 목표순이익률) / (1 - 매도수수료율 - 세율)`, 목표순이익률은 사용자와 합의한 기본값(예: 5%) 사용. **평단(avg)은 매수 수수료까지 포함한 실매입 원가 기준으로 가정한다** — 매수 수수료가 0%가 아니라면 이 산식에 매수수수료율도 반영해야 한다. 손익분기 자체는 훨씬 낮지만, 그 값을 그대로 쓰면 사실상 본전이라 "차익실현"이라 부르기엔 부적절하다.
   - pivot_r1이 이 마진선보다 낮으면(=저항선에 닿아도 세후 실질이익이 목표에 못 미침) pivot_r1 대신 이 마진선을 판매가로 사용하고, 표에서 `*` 표시를 붙인다.
   - pivot_r1이 이미 마진선보다 높으면 그대로 pivot_r1을 사용한다(재계산 불필요).
   - 추천종목은 pivot이 없으므로 close 기준 대략치(매수 ~-3%, 판매 ~+10%, 손절 ~-7% 안팎)로 산출하고 "대략치"임을 표기(세금·수수료 마진 로직은 보유종목에만 적용).
@@ -82,7 +82,7 @@ screen의 portfolio_health.score를 5점 만점 별점으로 환산(score/20, �
 
 ### 2. 🚨 오늘 가장 위험한 것 (단일 카드, 최우선 노출)
 "분석 판정 규칙"의 "가장 위험한 종목 선정" 순서로 뽑은 종목 1개만 카드로 보여준다:
-```
+```text
 🚨 오늘 가장 중요한 종목
 
 [종목명] — [BROKEN 등 상태]
@@ -99,8 +99,8 @@ screen의 portfolio_health.score를 5점 만점 별점으로 환산(score/20, �
 해당 종목이 없으면 "오늘은 긴급 경고 종목 없음 ✅" 한 줄. 이 종목 외의 중간 경고(soft negative)는 여기서 다루지 않고, 5번 보유종목 카드 또는 6번 추천 카드의 "왜?" 안에 한 줄로만 흡수한다(중복 설명 금지).
 
 ### 3. 오늘 해야 할 것 (체크리스트, 전체 통틀어 최대 4~5개)
-보유종목 thesis.action.items, portfolio.action_items(CRITICAL 종목의 items), 추격매수 주의, 손절 임박 등에서 가장 중요한 것만 모아 체크박스로:
-```
+보유종목 thesis.action.items, portfolio.action_items(CRITICAL 종목의 items), 추격매수 주의, 손절 임박 등에서 가장 중요한 것만 모아 체크박스로. **2번 카드의 "오늘 할 일"에 이미 넣은 항목은 여기서 반복하지 않는다** — 2번에서 다룬 종목의 나머지 할 일만 후보로 삼는다.
+```text
 오늘 해야 할 것
 □ ...
 □ ...
@@ -110,7 +110,8 @@ screen의 portfolio_health.score를 5점 만점 별점으로 환산(score/20, �
 표만 간단히 (KOSPI/KOSDAQ/NVDA 현재·등락%) + 한 줄 해설.
 
 ### 5. 보유 종목 (카드형, 종목당 6~8줄 이내)
-```
+pivot·평단 등 가격 타이밍 산출에 필요한 값이 없는 종목은 "매수/판매/손절가 산출 불가(데이터 없음)"로 표기하고 추정하지 않는다.
+```text
 [🟢/🔵/🔴] [종목명]
 
 투자논리: 강화/크게 강화/유지/훼손
@@ -121,8 +122,8 @@ screen의 portfolio_health.score를 5점 만점 별점으로 환산(score/20, �
 체크할 것
 □ 항목 (있을 때만, 없으면 이 줄 생략)
 ```
-KODEX 200은 개별 종목 카드가 아니라 아래 압축 카드로 별도 처리:
-```
+KODEX 200은 개별 종목 카드가 아니라 아래 압축 카드로 별도 처리. **kodex200_holding이 null이면(미보유 또는 조회 실패) 이 카드 자체를 생략**하고 대신 "📌 KODEX 200 — 보유하지 않음" 한 줄로 대체한다.
+```text
 📌 KODEX 200
 
 Health: ★★★☆☆ (괴리율·모멘텀 기반 체감)
@@ -139,7 +140,7 @@ Health: ★★★☆☆ (괴리율·모멘텀 기반 체감)
 (us10y/usdkrw/kospi/foreign_netflow_7d_won은 이 카드의 긍정/부정 bullet과 결론 문장에 녹이고, 수치 나열은 최소화한다. null인 필드는 생략.)
 
 ### 6. 오늘의 추천 (카드형, held=false 상위 5개, score 순)
-```
+```text
 [종목명] · score [x.xx]
 
 [momentum_label 또는 핵심 팩터 한 줄 — 실적/공시 근거 포함]
