@@ -44,9 +44,14 @@ export default {
         return new Response("not found", { status: 404 }); // 403 대신 404 — 존재 자체 숨김
       }
       const file = url.searchParams.get("file"); // "briefing" | "screen"
-      const data = await env.KRX_DATA.get(file);
+      const data = await env.KRX_DATA.get(file, { cacheTtl: 60 });
       if (!data) return new Response("not found", { status: 404 });
-      return new Response(data, { headers: { "content-type": "application/json" } });
+      return new Response(data, {
+        headers: {
+          "content-type": "application/json",
+          "cache-control": "no-store",
+        },
+      });
     }
 
     return new Response("not found", { status: 404 });
